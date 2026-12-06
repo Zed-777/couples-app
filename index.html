@@ -48,14 +48,6 @@ textarea{resize:vertical;min-height:80px}
 @keyframes spin1{to{transform:rotate(360deg)}}
 @keyframes shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
 
-/* ══ DEMO NOTICE ═══════════════════════════════════════════ */
-#demo-banner{display:flex;align-items:center;gap:10px;padding:8px 14px;background:rgba(245,158,11,.14);border-bottom:1px solid rgba(245,158,11,.35);color:var(--t1);font-size:12px;line-height:1.4}
-#demo-banner b{font-weight:700}
-#demo-banner span{flex:1}
-#demo-banner button{flex:none;background:none;border:none;color:var(--t2);font-size:16px;line-height:1;padding:6px;cursor:pointer;border-radius:8px}
-#demo-banner button:focus-visible{outline:2px solid #F59E0B}
-#demo-banner.hidden{display:none}
-
 /* ══ SETUP ══════════════════════════════════════════════════ */
 #setup{display:none;min-height:100vh;align-items:center;justify-content:center;padding:20px;background:var(--bg)}
 #setup.active{display:flex}
@@ -258,14 +250,10 @@ body.light .card{box-shadow:0 1px 4px rgba(0,0,0,.06)}
 #toast.info{background:var(--sf);color:var(--t1);border:1px solid var(--b2);box-shadow:0 4px 16px var(--shadow)}
 </style>
 <script src="/api/env"></script>
+<script src="/auth-client.js"></script>
+<script src="/auth-gate.js"></script>
 </head>
 <body>
-
-<!-- ══ DEMO NOTICE ══════════════════════════════════════════ -->
-<div id="demo-banner" role="note">
-  <span><b>Demo app.</b> There is no login, so anyone with the link can see and change this data. Don't enter real personal information.</span>
-  <button type="button" aria-label="Dismiss demo notice" onclick="dismissDemoBanner()">✕</button>
-</div>
 
 <!-- ══ SETUP ══════════════════════════════════════════════════ -->
 <div id="setup">
@@ -286,8 +274,8 @@ body.light .card{box-shadow:0 1px 4px rgba(0,0,0,.06)}
   created_at timestamptz default now()
 );
 alter table couple_data enable row level security;
-create policy "allow all" on couple_data
-  for all using (true) with check (true);</div>
+revoke all on couple_data from anon;</div>
+      <p style="color:var(--t3);font-size:12px;margin-top:6px">Then run <code>supabase/migrations/20261206000000_owner_only_couple_data.sql</code> from the repository (owner-only access). Never add an "allow all" policy.</p>
     </div>
   </details>
 
@@ -734,11 +722,13 @@ if(!SB_URL||!SB_KEY){
   throw new Error('Missing Supabase config. Provide window.__ENV via local config or deployment environment injection.');
 }
 const CTABLE=SB_URL+'/rest/v1/couple_data';
-const CH={'apikey':SB_KEY,'Authorization':'Bearer '+SB_KEY,'Content-Type':'application/json'};
+// AppAuthGate.fetch adds the public apikey and the signed-in owner's JWT (auth-gate.js / auth-client.js).
+// Rows are owner-only via RLS (supabase/migrations/); owner_id is filled in by the database default.
+const CH={'Content-Type':'application/json'};
 const DB={
-  async get(id){const r=await fetch(`${CTABLE}?id=eq.${encodeURIComponent(id)}&select=data`,{headers:CH});if(!r.ok)throw r.status;const rows=await r.json();return rows.length?rows[0].data:null;},
-  async set(id,data){const r=await fetch(CTABLE,{method:'POST',headers:{...CH,'Prefer':'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({id,data})});if(!r.ok)throw r.status;},
-  async getAll(prefix){const r=await fetch(`${CTABLE}?id=like.${encodeURIComponent(prefix+'*')}&select=id,data&order=created_at.desc`,{headers:CH});if(!r.ok)throw r.status;return r.json();}
+  async get(id){const r=await AppAuthGate.fetch(`${CTABLE}?id=eq.${encodeURIComponent(id)}&select=data`,{headers:CH});if(!r.ok)throw r.status;const rows=await r.json();return rows.length?rows[0].data:null;},
+  async set(id,data){const r=await AppAuthGate.fetch(CTABLE,{method:'POST',headers:{...CH,'Prefer':'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({id,data})});if(!r.ok)throw r.status;},
+  async getAll(prefix){const r=await AppAuthGate.fetch(`${CTABLE}?id=like.${encodeURIComponent(prefix+'*')}&select=id,data&order=created_at.desc`,{headers:CH});if(!r.ok)throw r.status;return r.json();}
 };
 
 // ═══════════════════════════════════════════════════════════
@@ -808,19 +798,6 @@ function flash(msg,type='ok'){if(_tt)clearTimeout(_tt);const el=document.getElem
 let _moodDebounce={};
 function moodDebounceKey(dt){return'mood_'+dt;}
 function isMoodPending(dt){return _moodDebounce[dt]||false;}
-
-// ═══════════════════════════════════════════════════════════
-// DEMO NOTICE
-// ═══════════════════════════════════════════════════════════
-// This is a learning demo with no authentication: the Supabase anon key is public by design,
-// so the table must not hold real data. Real protection needs Supabase Auth + RLS (see SECURITY.md).
-function dismissDemoBanner(){
-  document.getElementById('demo-banner').classList.add('hidden');
-  try{sessionStorage.setItem('demo-banner-dismissed','1');}catch(_){}
-}
-function restoreDemoBanner(){
-  try{if(sessionStorage.getItem('demo-banner-dismissed')==='1')document.getElementById('demo-banner').classList.add('hidden');}catch(_){}
-}
 
 // ═══════════════════════════════════════════════════════════
 // THEME
@@ -2197,6 +2174,7 @@ function renderSettings(){
   </div>
 
   <button class="btn-primary" onclick="saveSettings()" id="save-settings-btn" style="width:100%;margin-bottom:10px">💾 Save Changes</button>
+  <button class="btn-ghost" onclick="AppAuthGate.signOut()" id="sign-out-btn" style="width:100%;margin-bottom:10px">🔒 Sign out</button>
   `;
   return html;
 }
@@ -2396,8 +2374,8 @@ async function init(){
 }
 
 document.addEventListener('DOMContentLoaded',function(){
-  restoreDemoBanner();
-  init();
+  // Nothing is read from the database until the owner has signed in (auth-gate.js).
+  AppAuthGate.start({title:'Us',sessionKey:'couples-app-auth-v1',supabaseUrl:SB_URL,supabaseKey:SB_KEY}).then(()=>init());
 });
 </script>
 </body>

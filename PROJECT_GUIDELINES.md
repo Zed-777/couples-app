@@ -332,7 +332,7 @@ Current repository intentionally does not include:
 ### 26.1 Manual Happy Path
 
 - new profile setup
-- demo notice shows and can be dismissed
+- sign-in screen shows first; wrong password shows an error; sign out from More → Settings
 - add and delete item per major feature
 
 ### 26.2 Manual Edge Cases

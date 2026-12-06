@@ -13,11 +13,11 @@ Repository: couples-app (private deployment references removed)
 | --- | --- | --- |
 | **Current Version** | v1.1 (Live) | Single-file app, fully deployed on Cloudflare Pages |
 | **Live URL** | Private | Deployment URL intentionally omitted |
-| **Authentication** | ⚠️ None (demo) | PIN gate removed 2026-11-07: the PIN was served to every visitor via `/api/env`. Next: Supabase Auth + RLS |
+| **Authentication** | ✅ Owner sign-in (2026-12-06) | Supabase email + password, sign-ups off; owner-only RLS migration in `supabase/migrations/` (run it before relying on it, see SECURITY_FIXES.md) |
 | **Settings** | ✅ User Settings | Edit names, anniversary, colors from More > Settings |
 | **Codebase Size** | ~1,550 lines (105+ KB) | All HTML/CSS/JS in single index.html |
 | **Features Implemented** | 10/10 ✅ | Todos, Shopping, Goals, Calendar, Notes, Memories, Love Notes, Mood, Bucket, Expenses, Date Jar + Settings |
-| **Database** | Supabase REST API | couple_data table; the anon role can read and write it, so treat all data as public |
+| **Database** | Supabase REST API | couple_data table; owner-only after the 2026-12-06 migration (anon has no access) |
 | **Deployment** | GitHub → Cloudflare Pages | Auto-deploy on main branch push |
 | **Repository Status** | Cleaned ✅ | Single-file app plus docs, `_headers` and the `/api/env` function |
 
@@ -318,6 +318,15 @@ async function saveTodo(){
 **Note**: Revisit if app scales to 1000+ data items
 
 ---
+
+---
+
+## 🔒 SECURITY FIXES (2026-12-06)
+
+- Stored XSS through event colours fixed: colours from the database must be `#RRGGBB` (`safeColor()`), in all four event sinks and for the profile colours.
+- `/api/env` refuses service-role/secret keys and sends `Cache-Control: no-store`.
+- Owner sign-in (Supabase Auth) and an owner-only RLS migration; the demo notice was removed. Setup steps: SECURITY_FIXES.md.
+- Tests: `npm test`.
 
 ---
 

@@ -29,15 +29,18 @@ Data includes:
 - Memories and love notes
 - Expense, debt, and bill tracking data
 
-**Current access model (demo): there is no access control.**
+**Current access model: one owner account.**
 
-- Every visitor's browser receives the Supabase project URL and anon key from `/api/env`. These are public by design.
-- The app reads and writes `couple_data` with that anon key, so the anon role must be allowed to read and write the table. Anyone who has the key can do the same from outside the app.
-- Treat everything in `couple_data` as public. Do not store real personal information while this model is in place.
+- Every visitor's browser receives the Supabase project URL and anon key from `/api/env`. These are public by design; `/api/env` refuses to serve a service-role or secret key and is never cached.
+- The app shows a sign-in screen first (`auth-gate.js`, `auth-client.js`, adapted from job-tracker). Nothing is read from the database before sign-in, and every request carries the owner's JWT.
+- `supabase/migrations/20261206000000_owner_only_couple_data.sql` adds `owner_id` (default `auth.uid()`), makes the primary key `(owner_id, id)`, drops the old "allow all" policy, revokes all access from `anon`, and allows each signed-in user only their own rows.
+- Sign-ups must be disabled in Supabase (Authentication → Sign In / Providers). Both partners share the owner account.
+- The protection is only real after the migration has run. See [SECURITY_FIXES.md](SECURITY_FIXES.md) for the order of steps.
+- The sign-in session is kept in `sessionStorage`, or in `localStorage` when "Keep me signed in on this device" is ticked. Signing out removes it.
 
 The previous PIN gate was removed on 2026-11-07. `/api/env` sent the PIN to every visitor and the unlock flag lived in `sessionStorage`, so it could be bypassed and gave no real protection.
 
-**Target model:** Supabase Auth (email sign-in) with row-level security policies that only allow a couple's own signed-in members to read or write their rows (for example a `couple_id` column checked against `auth.uid()` membership). The anon role then gets no direct table access.
+**Possible next step:** separate accounts for each partner, with a `couple_id` membership table checked by the policies instead of a single owner.
 
 ## Credentials
 
@@ -151,8 +154,8 @@ Post-deploy checks:
 
 ## Storage and Retention Notes
 
-- `sessionStorage` only remembers whether the demo notice was dismissed
-- No password or PIN is used or persisted
+- The sign-in session (access and refresh token, never the password) is kept in `sessionStorage`, or `localStorage` if the owner chose to stay signed in
+- No password or PIN is persisted
 - Data persistence happens in Supabase only
 
 ## Security Boundaries
@@ -161,7 +164,7 @@ Current model is suitable for personal/shared planning use.
 
 This repository does not implement enterprise identity or RBAC.
 
-The current build has no authentication and is a demo only.
+Access requires the owner sign-in, and the database enforces owner-only access once the migration has run.
 
 ## Future Security Improvements
 

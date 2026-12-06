@@ -6,9 +6,9 @@ It is designed for deployment on static hosts (for example Cloudflare Pages) wit
 
 ## Status
 
-- **Demo / learning project.** MVP, actively in development.
-- There is no login: every visitor uses the same public Supabase anon key, so anyone with the link can read and change the data. Do not store real personal information in it.
-- Moving to real accounts (Supabase Auth with per-couple row-level security) is the next security milestone. See [SECURITY.md](SECURITY.md).
+- MVP, actively in development.
+- Sign-in required: one owner account (Supabase Auth, email + password, sign-ups disabled). Both partners use that account.
+- Data is owner-only through row-level security once [the owner-only migration](supabase/migrations/20261206000000_owner_only_couple_data.sql) has run. Until then the table is still open to anyone with the public key. Setup order: [SECURITY_FIXES.md](SECURITY_FIXES.md).
 
 ## Features
 
@@ -60,7 +60,9 @@ It is designed for deployment on static hosts (for example Cloudflare Pages) wit
 
    - `SUPABASE_KEY` (the anon key, never the service_role key)
 
-3. Serve the repo root with any static server, or open [index.html](index.html) directly if your browser setup allows local script loading.
+3. Serve the repo root with any static server (the sign-in scripts are loaded from `/auth-client.js` and `/auth-gate.js`), then sign in with the owner account.
+
+4. Run the tests: `npm test`.
 
 Example local config shape:
 
@@ -89,7 +91,8 @@ Cloudflare Pages setup:
 
 ## Security Notes
 
-- The anon key and project URL reach every visitor's browser by design. They are not secrets; access control has to come from Supabase Auth and RLS.
+- The anon key and project URL reach every visitor's browser by design. They are not secrets; access control comes from Supabase Auth (owner sign-in) and the owner-only RLS migration in [supabase/migrations](supabase/migrations).
+- `/api/env` refuses a service-role or secret key (HTTP 500) and is never cached.
 - Never put the service_role key, passwords or PINs in `/api/env` or in client code.
 - User content is HTML-escaped before rendering, and record ids are sanitised before use in inline handlers.
 - [_headers](_headers) sets a Content-Security-Policy and other security headers on Cloudflare Pages and Netlify.
