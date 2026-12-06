@@ -4,7 +4,9 @@
   "private": true,
   "description": "MVP static couples planning SPA under active development with Supabase backend and runtime environment injection.",
   "license": "MIT",
+  "type": "module",
   "scripts": {
-    "check": "echo \"No build step. Open index.html or deploy static root.\""
+    "test": "node --test",
+    "check": "node --test"
   }
 }

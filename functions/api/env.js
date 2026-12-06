@@ -3,26 +3,29 @@
  *
  * Serves the public runtime config as `window.__ENV`.
  *
- * Only values that are safe for every visitor to see belong here. The Supabase
- * anon key is public by design: whatever it is allowed to do, anyone can do.
- * Never add the service_role key, a password or a PIN to this response.
+ * Only values that are safe for every visitor to see belong here. SUPABASE_KEY must be
+ * the public anon / publishable key; a service-role or secret key is refused (HTTP 500)
+ * instead of being sent to browsers. The response is never cached, so a rotated key
+ * takes effect immediately. Same checks as job-tracker's functions/lib/public-config.js.
  */
-export async function onRequest(context) {
-  const { env } = context;
+import { publicConfigErrorResponse, readPublicConfig } from "../lib/public-config.js";
 
-  // JSON.stringify produces a correctly escaped JavaScript string literal.
-  const config = {
-    SUPABASE_URL: String(env.SUPABASE_URL || ''),
-    SUPABASE_KEY: String(env.SUPABASE_KEY || '')
-  };
+export async function onRequest({ env }) {
+  let configuration;
+  try {
+    configuration = readPublicConfig(env);
+  } catch (error) {
+    const response = publicConfigErrorResponse(error);
+    if (response) return response;
+    throw error;
+  }
 
-  const script = `window.__ENV = ${JSON.stringify(config)};`;
-
-  return new Response(script, {
+  // JSON.stringify produces a correctly escaped JavaScript literal.
+  return new Response(`window.__ENV = ${JSON.stringify(configuration)};`, {
     headers: {
-      'Content-Type': 'application/javascript; charset=utf-8',
-      'Cache-Control': 'max-age=300',
-      'X-Content-Type-Options': 'nosniff'
+      "Content-Type": "application/javascript; charset=utf-8",
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff"
     }
   });
 }
